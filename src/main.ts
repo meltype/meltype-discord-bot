@@ -45,8 +45,7 @@ const MaxContext = 200;
 // Discord のメッセージの上限 (2000 文字) を超える結果は、ファイルで送る
 const MaxMessage = 2000;
 // DevTools は 1 件ずつ実行する (devtools.ts) ので、1 人が連打すると、ほかの人の結果が待たされる
-const MaxCommandsPerMinute = 5;
-const takeCommand = rateLimiter(MaxCommandsPerMinute, 60_000);
+const takeCommand = rateLimiter(1, 1000);
 
 const isKeys = (text: string) => /^[\x20-\x7e]+$/.test(text);
 
@@ -261,7 +260,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
   const wait = takeCommand(interaction.user.id, Date.now());
   if (wait !== null) {
     await interaction.reply({
-      content: `⚠️ コマンドは 1 分に ${MaxCommandsPerMinute} 回までです。${Math.ceil(wait / 1000)} 秒後に試してください。`,
+      content: `⚠️ コマンドは 1 秒に 1 回までです。${Math.ceil(wait / 1000)} 秒後に試してください。`,
       flags: MessageFlags.Ephemeral,
     });
     return;
