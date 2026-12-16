@@ -6,7 +6,6 @@
 #   $1/main・$1/release  それぞれの <ラベル>@<SHA> への相対 symlink。bot はこれを読む (src/devtools.ts の readVersion)
 # --max-jobs 0 で、Cachix に無ければビルドせずに失敗する (bluebell の RAM では Mozc の Bazel のビルドが OOM になる)。
 # Cachix に置くのは main への push の nix.yml なので、push の直後は失敗し、次の実行で置ける。失敗した版は前の版のまま残す。
-# $system は flake.nix の runtimeEnv が渡す。
 
 dir=$1
 api=https://api.github.com/repos/meltype/Meltype
@@ -31,14 +30,20 @@ place main main "$main_sha"
 
 tag=$(curl -fsSL "$api/releases/latest" | jq -er .tag_name)
 release_sha=$(sha_of "$tag")
-# meltype-devtools のパッケージを含まないリリース (パッケージを足す前のリリース) は打てない。前のリリースの版を残さず、bot に「未対応」と出させる
-has_devtools=$(nix eval --raw "$flake/$release_sha#packages.$system" --apply 'p: if p ? meltype-devtools then "yes" else "no"')
-if [ "$has_devtools" = yes ]; then
-  place release "$tag" "$release_sha"
-else
+# meltype-devtools のパッケージを含まないリリース (パッケージを足す前のリリース。flake.nix も無いことがある) は打てない。
+# 前のリリースの版を残さず、bot に「未対応」と出させる。200・404 以外 (API の失敗) は、どちらとも決めずに失敗にする
+status=$(curl -sS -o /dev/null -w '%{http_code}' "$api/contents/nix/meltype-devtools/package.nix?ref=$release_sha")
+case $status in
+200) place release "$tag" "$release_sha" ;;
+404)
   echo "release: $tag は meltype-devtools を含まないので置きません"
   rm -f "$dir/release"
-fi
+  ;;
+*)
+  echo "release: $tag に meltype-devtools があるか確かめられませんでした (HTTP $status)" >&2
+  exit 1
+  ;;
+esac
 
 # main・release から指していない out-link を消す (GC root から外す)
 keep=$(readlink "$dir/main" || true; readlink "$dir/release" || true)

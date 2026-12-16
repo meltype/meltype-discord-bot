@@ -27,7 +27,6 @@
             gnugrep
             coreutils
           ];
-          runtimeEnv.system = pkgs.stdenv.hostPlatform.system;
           text = builtins.readFile ./update-versions.sh;
         };
       });
