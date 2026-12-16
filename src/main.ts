@@ -14,6 +14,7 @@ import {
   SlashCommandBuilder,
 } from "discord.js";
 import { readVersion, runJson, runText, type Version } from "./devtools.ts";
+import { allowed, ChannelName } from "./channel.ts";
 import { take } from "./rate-limit.ts";
 import {
   fence,
@@ -255,6 +256,13 @@ client.once(Events.ClientReady, async (c) => {
 
 client.on(Events.InteractionCreate, async (interaction) => {
   if (!interaction.isChatInputCommand()) return;
+  if (!allowed(interaction)) {
+    await interaction.reply({
+      content: `⚠️ このコマンドは #${ChannelName} で使ってください。`,
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
   if (!take()) {
     await interaction.reply({
       content: "⚠️ 混んでいます。少し待ってから試してください。",
