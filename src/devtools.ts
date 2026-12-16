@@ -38,23 +38,14 @@ export async function readVersion(
   };
 }
 
-// DevTools は Mozc・llama-server を起動して数百 MB 使う。同時に動かすと bluebell の RAM が足りなくなるので、1 つずつ実行する
-let tail: Promise<unknown> = Promise.resolve();
-function serialized<T>(f: () => Promise<T>): Promise<T> {
-  const p = tail.then(f);
-  tail = p.catch(() => {});
-  return p;
-}
-
 /** meltype-devtools の標準出力。 */
-export const runText = (version: Version, args: string[]) =>
-  serialized(async () => {
-    const { stdout } = await execFileAsync(version.bin, args, {
-      timeout: 60_000,
-      maxBuffer: 4 * 1024 * 1024,
-    });
-    return stdout;
+export async function runText(version: Version, args: string[]) {
+  const { stdout } = await execFileAsync(version.bin, args, {
+    timeout: 60_000,
+    maxBuffer: 4 * 1024 * 1024,
   });
+  return stdout;
+}
 
 /** meltype-devtools が最後の行に書く JSON。 */
 export async function runJson<T extends v.GenericSchema>(

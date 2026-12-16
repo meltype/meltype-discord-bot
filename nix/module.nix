@@ -54,7 +54,6 @@ in
       ];
       environmentFiles = [ cfg.environmentFile ];
       user = "65534:65534";
-      # DevTools は 1 件ずつ実行する (src/devtools.ts) ので、Mozc と llama-server が 1 組動く分のメモリで足りる
       extraOptions = [
         "--read-only"
         "--tmpfs=/tmp"
