@@ -1,0 +1,41 @@
+{
+	"typed": "watasihanihongo",
+	"last": "space",
+	"context": "昨日は",
+	"engine": "Mozc",
+	"learned": ["日本語"],
+	"showing": "私は日本語",
+	"committed": "",
+	"composing": "私は日本語",
+	"converted": "私は日本語",
+	"clauses": ["私は", "日本語"],
+	"candidates": [
+		"私は",
+		"わたしは",
+		"渡しは",
+		"ワタシは",
+		"ワタシハ",
+		"渡は",
+		"渡氏は",
+		"渡士は",
+		"渡司は"
+	],
+	"zenzai": {
+		"showing": "私は日本語",
+		"committed": "",
+		"composing": "私は日本語",
+		"converted": "私は日本語",
+		"clauses": ["私は", "日本語"],
+		"candidates": [
+			"私は",
+			"わたしは",
+			"渡しは",
+			"ワタシは",
+			"ワタシハ",
+			"渡は",
+			"渡氏は",
+			"渡士は",
+			"渡司は"
+		]
+	}
+}

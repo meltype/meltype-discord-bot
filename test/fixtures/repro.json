@@ -1,0 +1,21 @@
+{
+	"typed": "kyouhagoogle",
+	"last": "enter",
+	"context": "",
+	"engine": "Mozc",
+	"learned": null,
+	"showing": "今日はgoogle",
+	"committed": "今日はgoogle",
+	"composing": null,
+	"converted": "今日はgoogle ",
+	"clauses": null,
+	"candidates": null,
+	"zenzai": {
+		"showing": "今日はgoogle",
+		"committed": "今日はgoogle",
+		"composing": null,
+		"converted": "今日はgoogle ",
+		"clauses": null,
+		"candidates": null
+	}
+}

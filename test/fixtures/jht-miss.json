@@ -1,0 +1,112 @@
+{
+	"expected": "躑躅",
+	"reading": "つつじ",
+	"engine": "Mozc",
+	"results": [
+		{
+			"keys": "tsutsuji",
+			"entered": "ツツジ",
+			"first": "ツツジ",
+			"liveOk": false,
+			"firstOk": false,
+			"splitOk": true,
+			"notes": [
+				"1 番目の文節「ツツジ」: 「躑躅」は候補の 3 番目 (最初の変換では出ない)"
+			],
+			"rank": 3,
+			"zenzai": {
+				"entered": "ツツジ",
+				"first": "ツツジ",
+				"liveOk": false,
+				"firstOk": false,
+				"notes": [
+					"1 番目の文節「ツツジ」: 「躑躅」は候補の 3 番目 (最初の変換では出ない)"
+				]
+			}
+		},
+		{
+			"keys": "tutuzi",
+			"entered": "ツツジ",
+			"first": "ツツジ",
+			"liveOk": false,
+			"firstOk": false,
+			"splitOk": true,
+			"notes": [
+				"1 番目の文節「ツツジ」: 「躑躅」は候補の 3 番目 (最初の変換では出ない)"
+			],
+			"rank": 3,
+			"zenzai": {
+				"entered": "ツツジ",
+				"first": "ツツジ",
+				"liveOk": false,
+				"firstOk": false,
+				"notes": [
+					"1 番目の文節「ツツジ」: 「躑躅」は候補の 3 番目 (最初の変換では出ない)"
+				]
+			}
+		},
+		{
+			"keys": "tutsuji",
+			"entered": "ツツジ",
+			"first": "ツツジ",
+			"liveOk": false,
+			"firstOk": false,
+			"splitOk": true,
+			"notes": [
+				"1 番目の文節「ツツジ」: 「躑躅」は候補の 3 番目 (最初の変換では出ない)"
+			],
+			"rank": 3,
+			"zenzai": {
+				"entered": "ツツジ",
+				"first": "ツツジ",
+				"liveOk": false,
+				"firstOk": false,
+				"notes": [
+					"1 番目の文節「ツツジ」: 「躑躅」は候補の 3 番目 (最初の変換では出ない)"
+				]
+			}
+		},
+		{
+			"keys": "tsutuji",
+			"entered": "ツツジ",
+			"first": "ツツジ",
+			"liveOk": false,
+			"firstOk": false,
+			"splitOk": true,
+			"notes": [
+				"1 番目の文節「ツツジ」: 「躑躅」は候補の 3 番目 (最初の変換では出ない)"
+			],
+			"rank": 3,
+			"zenzai": {
+				"entered": "ツツジ",
+				"first": "ツツジ",
+				"liveOk": false,
+				"firstOk": false,
+				"notes": [
+					"1 番目の文節「ツツジ」: 「躑躅」は候補の 3 番目 (最初の変換では出ない)"
+				]
+			}
+		},
+		{
+			"keys": "tsutsuzi",
+			"entered": "ツツジ",
+			"first": "ツツジ",
+			"liveOk": false,
+			"firstOk": false,
+			"splitOk": true,
+			"notes": [
+				"1 番目の文節「ツツジ」: 「躑躅」は候補の 3 番目 (最初の変換では出ない)"
+			],
+			"rank": 3,
+			"zenzai": {
+				"entered": "ツツジ",
+				"first": "ツツジ",
+				"liveOk": false,
+				"firstOk": false,
+				"notes": [
+					"1 番目の文節「ツツジ」: 「躑躅」は候補の 3 番目 (最初の変換では出ない)"
+				]
+			}
+		}
+	]
+}

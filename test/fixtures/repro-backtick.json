@@ -1,0 +1,21 @@
+{
+	"typed": "a`b",
+	"last": "enter",
+	"context": "",
+	"engine": "Mozc",
+	"learned": null,
+	"showing": "あ`b",
+	"committed": "あ`b",
+	"composing": null,
+	"converted": "あ`b ",
+	"clauses": null,
+	"candidates": null,
+	"zenzai": {
+		"showing": "あ`b",
+		"committed": "あ`b",
+		"composing": null,
+		"converted": "あ`b ",
+		"clauses": null,
+		"candidates": null
+	}
+}

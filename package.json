@@ -1,0 +1,21 @@
+{
+  "name": "meltype-discord-bot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node --test",
+    "typecheck": "tsc",
+    "format": "biome format --write",
+    "check": "biome format && tsc && node --test"
+  },
+  "dependencies": {
+    "discord.js": "^14.28.1",
+    "valibot": "^1.6.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^24.19.5",
+    "typescript": "^7.0.2"
+  }
+}
