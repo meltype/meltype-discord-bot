@@ -6,21 +6,21 @@ GitHub の bot は Actions で毎回 Meltype をビルドするので、結果�
 
 ## 構成
 
-- `src/`: bot 本体。Node.js が `.ts` のまま実行します。
-- `update-versions.sh`: main と最新のリリースの `meltype-devtools` を Cachix の meltype から取ってきて置きます。サーバーではビルドしません。
-- `nix/module.nix`: NixOS module。bot を podman のコンテナで動かし、`update-versions.sh` を 10 分おきに実行します。
+- `src/`: bot 本体。Bun が `.ts` のまま実行します。
+- `update-versions.sh`: bot 本体 (このリポジトリの main) と、main と最新のリリースの `meltype-devtools` を置きます。bot 本体が変わったらコンテナを再起動します。`meltype-devtools` は Cachix の meltype から取り、サーバーではビルドしません。
+- `nix/module.nix`: NixOS module。bot を podman のコンテナで動かし、`update-versions.sh` を 10 分おきに実行します。bot 本体の変更は main に push すれば 10 分以内に反映され、NixOS のデプロイが要るのはこのファイルと `update-versions.sh` を変えたときだけです。
 
 メンテナー用のコマンド (`/repro <SHA>`・`/test`・`/pack`) と `/release` は扱いません。Pull Request のコードをサーバーで動かすことになるためです。
 
 ## 開発
 
 ```bash
-npm ci
-npm run check   # フォーマット・型検査・テスト
-npm run format
+bun install
+bun run check   # フォーマット・型検査・テスト
+bun run format
 ```
 
-`package-lock.json` を変えたら、`nix/package.nix` の `npmDepsHash` を作り直します (コマンドはそのファイルの先頭)。
+`bun.lock` を変えたら、`nix/package.nix` の `outputHash` を作り直します (コマンドはそのファイルの先頭)。
 
 ## デプロイ
 

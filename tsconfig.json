@@ -1,10 +1,10 @@
 {
-  // 出力しない (Node.js が .ts のまま実行する)
+  // 出力しない (Bun が .ts のまま実行する)
   "compilerOptions": {
     "target": "ES2024",
     "module": "NodeNext",
     "lib": ["ES2024"],
-    "types": ["node"],
+    "types": ["bun"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,

@@ -9,10 +9,8 @@
     { self, nixpkgs }:
     let
       inherit (nixpkgs) lib;
-      systems = [
-        "x86_64-linux"
-        "aarch64-linux"
-      ];
+      # node_modules の outputHash が x86_64-linux のもの (nix/package.nix)
+      systems = [ "x86_64-linux" ];
       forAllSystems = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
@@ -26,6 +24,7 @@
             nix
             gnugrep
             coreutils
+            systemd
           ];
           text = builtins.readFile ./update-versions.sh;
         };

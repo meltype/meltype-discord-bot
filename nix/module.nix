@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Meltype Contributors
 #
-# bot を podman のコンテナで動かし、版 (meltype-devtools) を systemd の timer で更新する。
-# 版はホストの /nix/store にあるので、コンテナには /nix/store と版のディレクトリを読み取り専用でマウントする。
+# bot を podman のコンテナで動かし、bot 本体と版 (meltype-devtools) を systemd の timer (update-versions.sh) で更新する。
+# どちらもホストの /nix/store にあるので、コンテナには /nix/store と版のディレクトリを読み取り専用でマウントする。
+# bot 本体を変えても NixOS のデプロイは要らない。要るのは、このファイルと update-versions.sh を変えたときだけ。
 self:
 {
   config,
@@ -39,11 +40,10 @@ in
         name = "meltype-discord-bot";
         tag = "latest";
         config = {
-          Cmd = [ (lib.getExe packages.default) ];
-          # mozc_server は $HOME/.mozc に書く。nixpkgs の Node.js は OpenSSL の既定の CA 証明書を読むので、SSL_CERT_FILE で渡す
+          Cmd = [ "/versions/bot/bin/meltype-discord-bot" ];
+          # mozc_server は $HOME/.mozc に書く
           Env = [
             "HOME=/tmp"
-            "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
             "MELTYPE_VERSIONS=/versions"
           ];
         };
@@ -72,7 +72,7 @@ in
       after = [ "network-online.target" ];
       serviceConfig = {
         Type = "oneshot";
-        ExecStart = "${lib.getExe packages.update-versions} ${versionsDir}";
+        ExecStart = "${lib.getExe packages.update-versions} ${versionsDir} ${config.virtualisation.oci-containers.backend}-meltype-discord-bot.service";
       };
     };
     systemd.timers.meltype-discord-bot-update-versions = {
