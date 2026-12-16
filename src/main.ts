@@ -10,9 +10,11 @@ import {
   Client,
   Events,
   GatewayIntentBits,
+  MessageFlags,
   SlashCommandBuilder,
 } from "discord.js";
 import { readVersion, runJson, runText, type Version } from "./devtools.ts";
+import { rateLimiter } from "./rate-limit.ts";
 import {
   fence,
   formatCa,
@@ -42,6 +44,9 @@ const MaxLessonText = 50;
 const MaxContext = 200;
 // Discord のメッセージの上限 (2000 文字) を超える結果は、ファイルで送る
 const MaxMessage = 2000;
+// DevTools は 1 件ずつ実行する (devtools.ts) ので、1 人が連打すると、ほかの人の結果が待たされる
+const MaxCommandsPerMinute = 5;
+const takeCommand = rateLimiter(MaxCommandsPerMinute, 60_000);
 
 const isKeys = (text: string) => /^[\x20-\x7e]+$/.test(text);
 
@@ -253,6 +258,14 @@ client.once(Events.ClientReady, async (c) => {
 
 client.on(Events.InteractionCreate, async (interaction) => {
   if (!interaction.isChatInputCommand()) return;
+  const wait = takeCommand(interaction.user.id, Date.now());
+  if (wait !== null) {
+    await interaction.reply({
+      content: `⚠️ コマンドは 1 分に ${MaxCommandsPerMinute} 回までです。${Math.ceil(wait / 1000)} 秒後に試してください。`,
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
   await interaction.deferReply();
   let content: string;
   try {
