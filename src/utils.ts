@@ -44,9 +44,8 @@ export type Result<T, E = Error> =
 export class PrintableError extends Error {}
 
 export class PackageNotReady extends PrintableError {
-  constructor(public version: string) {
-    super();
-    this.message = `バージョン: ${version} がまだ用意できていません。`;
+  constructor(version: string) {
+    super(`バージョン: ${version} がまだ用意できていません。`);
   }
 }
 

@@ -3,7 +3,7 @@
 
 // コマンドは全員で 1 秒に 1 回まで
 export class RateLimiter {
-  last = 0;
+  private last = 0;
 
   /** コマンドを受け付けるなら true。 */
   public take() {

@@ -9,22 +9,22 @@ import type {
   JhtResult,
   ReproOutcome,
   ReproRequest,
-  RunResponse,
   VersionPackage,
+  VersionRun,
 } from "./runner.ts";
 import { errorMessage } from "./utils.ts";
 
 // 改行は空白にし、` は似た文字にする (コードスパンが途中で閉じないようにする)。空の文字列は空のコードスパンにならないよう (空) と書く
 export const makeItSoThatTextIsNotParsedAsMarkdown = (text: string) => {
-  const s = String(text ?? "")
-    .replace(/\r?\n|\r/g, " ")
-    .replace(/`/g, "ˋ");
+  const s = text.replace(/\r?\n|\r/g, " ").replace(/`/g, "ˋ");
   return s.length === 0 ? "(空)" : `\`${s}\``;
 };
 
+const shortSha = (v: VersionPackage) =>
+  makeItSoThatTextIsNotParsedAsMarkdown(v.sha.slice(0, 7));
+
 /** 打った版の名前 (例: main (`9ea8fd1`))。 */
-export const versionName = (v: VersionPackage) =>
-  `${v.label} (${makeItSoThatTextIsNotParsedAsMarkdown(v.sha.slice(0, 7))})`;
+const versionName = (v: VersionPackage) => `${v.label} (${shortSha(v)})`;
 
 // 複数行の出力を、そのまま見せるコードブロックにする。中のどのバッククォートの並びより長い区切りにする
 export const fence = (text: string) => {
@@ -37,8 +37,8 @@ export const fence = (text: string) => {
 };
 
 /** 版の見出し (例: **main = v1.9.0** (`9ea8fd1`))。 */
-function heading(run: RunResponse) {
-  return `**${run.labels.join(" = ")}** (${makeItSoThatTextIsNotParsedAsMarkdown(run.sha.slice(0, 7))})`;
+function heading(run: VersionRun) {
+  return `**${run.labels.join(" = ")}** (${shortSha(run.version)})`;
 }
 
 function typedKeys(r: ReproOutcome) {
@@ -56,18 +56,11 @@ function outcome(r: ReproOutcome) {
   );
 }
 
-/** /learn の「<打ったキー> [→ <確定した語>]」。→ の代わりに前後に空白のある -> も使える (Repro.cs の Lesson.Parse と同じ) */
-export const lessonOf = (text: string) => {
-  const [keys = "", word = ""] = text.split(/\s*→\s*|\s+->\s+/, 2);
-  return { keys: keys.trim(), word: word.trim() };
-};
-
-function notes(request: ReproRequest, runs: RunResponse[]) {
+function notes(request: ReproRequest, runs: VersionRun[]) {
   const lines: string[] = [];
   if (request.learn.length > 0) {
     lines.push(
       `先に別の入力欄で打って確定し、学習させました: ${request.learn
-        .map(lessonOf)
         .map(
           (l) =>
             makeItSoThatTextIsNotParsedAsMarkdown(l.keys) +
@@ -82,7 +75,7 @@ function notes(request: ReproRequest, runs: RunResponse[]) {
       // 失敗した版は、版のブロックにエラーを出す
       if (run.result.type === "error") continue;
       const learned = run.result.value.learned;
-      request.learn.map(lessonOf).forEach((l, i) => {
+      request.learn.forEach((l, i) => {
         const committed = learned?.[i];
         if (l.word && committed != null && committed !== l.word)
           lines.push(
@@ -112,7 +105,7 @@ function layout(head: string[], blocks: string[], releaseMissing: boolean) {
 
 export function formatRepro(
   request: ReproRequest,
-  runs: RunResponse[],
+  runs: VersionRun[],
   releaseMissing: boolean,
 ): string {
   const blocks = runs.map((run) => {
@@ -135,7 +128,7 @@ export function formatRepro(
 
 export function formatCa(
   request: ReproRequest,
-  runs: RunResponse[],
+  runs: VersionRun[],
   releaseMissing: boolean,
 ): string {
   const blocks = runs.map((run) => {

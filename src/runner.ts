@@ -21,7 +21,6 @@ const ReproOutcome = v.object({
 export type ReproOutcome = v.InferOutput<typeof ReproOutcome>;
 export const Repro = v.object({
   ...ReproOutcome.entries,
-  engine: v.nullish(v.string()),
   zenzai: v.nullish(ReproOutcome),
   learned: v.nullish(v.array(v.nullable(v.string()))),
   clauses: v.nullish(v.array(v.string())),
@@ -43,7 +42,6 @@ export const Jht = v.object({
   error: v.optional(v.string()),
   expected: v.optional(v.string()),
   reading: v.optional(v.string()),
-  engine: v.optional(v.string()),
   results: v.optional(v.array(JhtRow)),
 });
 type Jht = v.InferOutput<typeof Jht>;
@@ -51,19 +49,21 @@ export type JhtResult = Result<Jht>;
 
 export type ExplainResult = Result<string>;
 
-/** main と最新のリリース が同じsha なら 1 度だけ打ち、labels に並べる。 */
-export type RunResponse = {
+/** 1 つの版で打った結果。main と最新のリリースが同じ SHA なら 1 度だけ打ち、labels に並べる。 */
+export type VersionRun = {
   labels: string[];
-  sha: string;
+  version: VersionPackage;
   result: ReproResult;
 };
 
 export const ReproLastKey = v.picklist(["enter", "space", "none"]);
 export type ReproLastKey = v.InferOutput<typeof ReproLastKey>;
+/** 先に別の入力欄で keys を打って確定し、学習させる。word は確定させたい語 (空なら最初の候補) */
+export type Lesson = { keys: string; word: string };
 export type ReproRequest = {
   keys: string;
   last: ReproLastKey;
-  learn: string[];
+  learn: Lesson[];
   context: string;
 };
 
@@ -107,6 +107,12 @@ export class Runner {
     };
   }
 
+  private async main(): Promise<VersionPackage> {
+    const main = await this.getVersionPackage("main");
+    if (!main) throw new PackageNotReady("main");
+    return main;
+  }
+
   /**
    * main と最新のリリースで --repro を打つ。同じ commit なら 1 度だけ打つ。
    * releaseMissing は、最新のリリースの版が無く main だけで打ったとき true
@@ -114,46 +120,36 @@ export class Runner {
    */
   public async repro(
     request: ReproRequest,
-  ): Promise<{ runs: RunResponse[]; releaseMissing: boolean }> {
-    const main = await this.getVersionPackage("main");
-    if (!main) throw new PackageNotReady("main");
+  ): Promise<{ runs: VersionRun[]; releaseMissing: boolean }> {
+    const main = await this.main();
     const release = await this.getVersionPackage("release");
-    const targets = (() => {
-      if (!release) return [{ labels: [main.label], version: main }];
-      if (release.sha === main.sha)
-        return [
-          {
-            labels: [main.label, release.label],
-            version: main,
-          },
-        ];
-      return [
-        { labels: [main.label], version: main },
-        { labels: [release.label], version: release },
-      ];
-    })();
+    const mainTarget = { labels: [main.label], version: main };
+    const targets = [mainTarget];
+    if (release?.sha === main.sha) mainTarget.labels.push(release.label);
+    else if (release)
+      targets.push({ labels: [release.label], version: release });
     const args = [
       "--repro",
       request.keys,
       request.last,
-      ...request.learn.flatMap((l) => ["--learn", l]),
+      ...request.learn.flatMap((l) => [
+        "--learn",
+        l.word ? `${l.keys} → ${l.word}` : l.keys,
+      ]),
       ...(request.context ? ["--context", request.context] : []),
     ];
-    const runs: RunResponse[] = [];
-    for (const { labels, version } of targets) {
-      const result = await runToJson(Repro, version, args);
+    const runs: VersionRun[] = [];
+    for (const { labels, version } of targets)
       runs.push({
         labels,
-        sha: version.sha,
-        result,
+        version,
+        result: await runToJson(Repro, version, args),
       });
-    }
     return { runs, releaseMissing: !release };
   }
 
   public async explain(keys: string) {
-    const main = await this.getVersionPackage("main");
-    if (!main) throw new PackageNotReady("main");
+    const main = await this.main();
     return {
       version: main,
       result: await runToStdout(main, ["--explain", keys]),
@@ -161,8 +157,7 @@ export class Runner {
   }
 
   public async jht(text: string) {
-    const main = await this.getVersionPackage("main");
-    if (!main) throw new PackageNotReady("main");
+    const main = await this.main();
     return {
       version: main,
       result: await runToJson(Jht, main, ["--jht", text]),

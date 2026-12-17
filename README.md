@@ -33,4 +33,4 @@ services.meltype-discord-bot = {
 };
 ```
 
-Discord の application では、bot を `applications.commands` と `bot` の scope でサーバーに招待します。必要な権限は、メッセージの送信とファイルの添付だけです。
+Discord の application では、bot を `applications.commands` と `bot` の scope でサーバーに招待します。必要な権限は、メッセージの送信だけです。

@@ -14,8 +14,8 @@ import {
   formatCa,
   formatJht,
   formatRepro,
-  lessonOf,
 } from "../src/format.ts";
+import { lessonOf } from "../src/commands.ts";
 import * as tools from "./testtools.ts";
 
 test("repro: Mozc だけと Mozc + Zenzai の結果を版ごとに出す", () => {
@@ -23,10 +23,10 @@ test("repro: Mozc だけと Mozc + Zenzai の結果を版ごとに出す", () =>
   const text = formatRepro(
     tools.request({}),
     [
-      { labels: ["main"], sha: tools.mainSHA, result },
+      { labels: ["main"], version: tools.main, result },
       {
         labels: ["v1.9.0"],
-        sha: tools.releaseSHA,
+        version: tools.release,
         result: { type: "error", error: new Error("timeout") },
       },
     ],
@@ -46,7 +46,7 @@ test("repro: Zenzai を起動できなかったら、そのエラーを出す", 
     [
       {
         labels: ["main"],
-        sha: tools.mainSHA,
+        version: tools.main,
         result: {
           type: "ok",
           value: { ...value, zenzai: { error: "no llama-server" } },
@@ -62,7 +62,7 @@ test("repro: 打った文の ` でコードスパンが閉じない", () => {
   const result = tools.fixtures.reproBacktick;
   const text = formatRepro(
     tools.request({ keys: "a`b" }),
-    [{ labels: ["main"], sha: tools.mainSHA, result }],
+    [{ labels: ["main"], version: tools.main, result }],
     false,
   );
   expect(text).toMatch(/`aˋb` を打ってみました/);
@@ -75,10 +75,10 @@ test("ca: 学習させた語が候補に無ければ、確定した語を出す"
     tools.request({
       keys: "watasihanihongo",
       last: "space",
-      learn: ["nihongo → 二本語"],
+      learn: [{ keys: "nihongo", word: "二本語" }],
       context: "昨日は",
     }),
-    [{ labels: ["main", "v1.9.0"], sha: tools.mainSHA, result }],
+    [{ labels: ["main", "v1.9.0"], version: tools.main, result }],
     false,
   );
   expect(text).toContain(
@@ -97,7 +97,7 @@ test("ca: 文節に分かれていなければ変換した結果を、変換さ�
       [
         {
           labels: ["main"],
-          sha: tools.mainSHA,
+          version: tools.main,
           result: { type: "ok", value: r },
         },
       ],
