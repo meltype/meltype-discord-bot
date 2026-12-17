@@ -6,14 +6,57 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import * as v from "valibot";
-import {
-  JhtResult,
-  type ReproRequest,
-  ReproResult,
-  type Run,
-} from "./format.ts";
 
 const execFileAsync = promisify(execFile);
+
+// Repro.cs の --repro の結果のうち、ここで読むもの。zenzai は Mozc + Zenzai で打った結果
+const ReproOutcome = v.object({
+  committed: v.nullish(v.string()),
+  composing: v.nullish(v.string()),
+  converted: v.nullish(v.string()),
+  error: v.nullish(v.string()),
+});
+export type ReproOutcome = v.InferOutput<typeof ReproOutcome>;
+export const ReproResult = v.object({
+  ...ReproOutcome.entries,
+  engine: v.nullish(v.string()),
+  zenzai: v.nullish(ReproOutcome),
+  learned: v.nullish(v.array(v.nullable(v.string()))),
+  clauses: v.nullish(v.array(v.string())),
+  candidates: v.nullish(v.array(v.string())),
+});
+export type ReproResult = v.InferOutput<typeof ReproResult>;
+
+const JhtRow = v.object({
+  keys: v.string(),
+  entered: v.string(),
+  first: v.string(),
+  liveOk: v.optional(v.boolean()),
+  firstOk: v.optional(v.boolean()),
+  notes: v.optional(v.array(v.string())),
+});
+export const JhtResult = v.object({
+  error: v.optional(v.string()),
+  expected: v.optional(v.string()),
+  reading: v.optional(v.string()),
+  engine: v.optional(v.string()),
+  results: v.optional(v.array(JhtRow)),
+});
+export type JhtResult = v.InferOutput<typeof JhtResult>;
+
+/** 打った版。同じ commit の版 (main と最新のリリース) は 1 度だけ打ち、labels に並べる。 */
+export type Run = {
+  labels: string[];
+  sha: string;
+  result: ReproResult | Error;
+};
+
+export type ReproRequest = {
+  keys: string;
+  last: "enter" | "space" | "none";
+  learn: string[];
+  context: string;
+};
 
 /** update-versions.sh が置いた版。dir/<name> は <ラベル>@<SHA> への symlink で、その先が meltype-devtools のパッケージ。 */
 export type Version = { label: string; sha: string; bin: string };
@@ -32,7 +75,7 @@ export class Runner {
   }
 
   /** dir/<name> の版。symlink が無ければ null。 */
-  async version(name: "main" | "release"): Promise<Version | null> {
+  private async version(name: "main" | "release"): Promise<Version | null> {
     let target: string;
     try {
       target = await fs.readlink(path.join(this.dir, name));
@@ -52,7 +95,7 @@ export class Runner {
     };
   }
 
-  async main(): Promise<Version> {
+  private async main(): Promise<Version> {
     const main = await this.version("main");
     if (!main) throw new NotReady("main の版をまだ用意できていません。");
     return main;

@@ -4,49 +4,13 @@
 // meltype-devtools の結果を Discord のメッセージにする。結果の読み方は Meltype の bots/github/meltype-bot.ts の report と揃える。
 // Discord の Markdown は表を描画しないので、版ごとの段落にする。
 
-import * as v from "valibot";
-
-// Repro.cs の --repro の結果のうち、ここで読むもの。zenzai は Mozc + Zenzai で打った結果
-const ReproOutcome = v.object({
-  committed: v.nullish(v.string()),
-  composing: v.nullish(v.string()),
-  converted: v.nullish(v.string()),
-  error: v.nullish(v.string()),
-});
-type ReproOutcome = v.InferOutput<typeof ReproOutcome>;
-export const ReproResult = v.object({
-  ...ReproOutcome.entries,
-  engine: v.nullish(v.string()),
-  zenzai: v.nullish(ReproOutcome),
-  learned: v.nullish(v.array(v.nullable(v.string()))),
-  clauses: v.nullish(v.array(v.string())),
-  candidates: v.nullish(v.array(v.string())),
-});
-export type ReproResult = v.InferOutput<typeof ReproResult>;
-
-const JhtRow = v.object({
-  keys: v.string(),
-  entered: v.string(),
-  first: v.string(),
-  liveOk: v.optional(v.boolean()),
-  firstOk: v.optional(v.boolean()),
-  notes: v.optional(v.array(v.string())),
-});
-export const JhtResult = v.object({
-  error: v.optional(v.string()),
-  expected: v.optional(v.string()),
-  reading: v.optional(v.string()),
-  engine: v.optional(v.string()),
-  results: v.optional(v.array(JhtRow)),
-});
-export type JhtResult = v.InferOutput<typeof JhtResult>;
-
-/** 打った版。同じ commit の版 (main と最新のリリース) は 1 度だけ打ち、labels に並べる。 */
-export type Run = {
-  labels: string[];
-  sha: string;
-  result: ReproResult | Error;
-};
+import type {
+  JhtResult,
+  ReproOutcome,
+  ReproRequest,
+  Run,
+  Version,
+} from "./runner.ts";
 
 // 改行は空白にし、` は似た文字にする (コードスパンが途中で閉じないようにする)。空の文字列は空のコードスパンにならないよう (空) と書く
 export const code = (text: unknown) => {
@@ -57,7 +21,7 @@ export const code = (text: unknown) => {
 };
 
 /** 打った版の名前 (例: main (`9ea8fd1`))。 */
-export const versionName = (v: { label: string; sha: string }) =>
+export const versionName = (v: Version) =>
   `${v.label} (${code(v.sha.slice(0, 7))})`;
 
 // 複数行の出力を、そのまま見せるコードブロックにする。中のどのバッククォートの並びより長い区切りにする
@@ -97,13 +61,6 @@ export const lessonOf = (text: string) => {
   return { keys: keys.trim(), word: word.trim() };
 };
 
-export type ReproRequest = {
-  keys: string;
-  last: "enter" | "space" | "none";
-  learn: string[];
-  context: string;
-};
-
 function notes(request: ReproRequest, runs: Run[]) {
   const lines = [];
   if (request.learn.length > 0) {
@@ -130,7 +87,20 @@ function notes(request: ReproRequest, runs: Run[]) {
   return lines;
 }
 
-export function formatRepro(request: ReproRequest, runs: Run[]) {
+// update-versions.sh は、meltype-devtools のパッケージを含まないリリースを置かない
+const releaseMissingNote = (releaseMissing: boolean) =>
+  releaseMissing
+    ? [
+        "",
+        "ℹ️ 最新のリリースは、この bot で打てる版をまだ用意できていないので、main だけで打ちました。",
+      ]
+    : [];
+
+export function formatRepro(
+  request: ReproRequest,
+  runs: Run[],
+  releaseMissing: boolean,
+) {
   const blocks = runs.map((run) =>
     run.result instanceof Error
       ? `${versionLine(run)}\n⚠️ 実行できませんでした: ${run.result.message}`
@@ -145,10 +115,15 @@ export function formatRepro(request: ReproRequest, runs: Run[]) {
     `${code(request.keys)} を打ってみました (最後のキー: ${request.last})。`,
     "",
     blocks.join("\n\n"),
+    ...releaseMissingNote(releaseMissing),
   ].join("\n");
 }
 
-export function formatCa(request: ReproRequest, runs: Run[]) {
+export function formatCa(
+  request: ReproRequest,
+  runs: Run[],
+  releaseMissing: boolean,
+) {
   const blocks = runs.map((run) => {
     const r = run.result;
     if (r instanceof Error)
@@ -173,10 +148,14 @@ export function formatCa(request: ReproRequest, runs: Run[]) {
     `${code(request.keys)} を Space で変換しました。`,
     "",
     blocks.join("\n\n"),
+    ...releaseMissingNote(releaseMissing),
   ].join("\n");
 }
 
 const MaxJhtRows = 12;
+
+export const formatExplain = (keys: string, version: Version, text: string) =>
+  `${code(keys)} の判定理由 (英数状態の検知、${versionName(version)}):\n${fence(text.trim())}`;
 
 export function formatJht(version: string, data: JhtResult) {
   if (data.error)

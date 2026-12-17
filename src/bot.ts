@@ -15,17 +15,15 @@ import {
 } from "discord.js";
 import { allowed, ChannelName } from "./channel.ts";
 import {
-  code,
-  fence,
   formatCa,
+  formatExplain,
   formatJht,
   formatRepro,
   lessonOf,
-  type ReproRequest,
   versionName,
 } from "./format.ts";
 import { take } from "./rate-limit.ts";
-import { NotReady, type Runner } from "./runner.ts";
+import { NotReady, type ReproRequest, type Runner } from "./runner.ts";
 
 // 上限は GitHub の bot と同じ
 const MaxKeys = 300;
@@ -147,9 +145,6 @@ function reproRequest(
   };
 }
 
-const ReleaseMissingNote =
-  "\n\nℹ️ 最新のリリースは、この bot で打てる版をまだ用意できていないので、main だけで打ちました。";
-
 async function respond(
   runner: Runner,
   interaction: ChatInputCommandInteraction,
@@ -160,21 +155,17 @@ async function respond(
         "enter") as ReproRequest["last"];
       const request = reproRequest(interaction, last);
       const { runs, releaseMissing } = await runner.repro(request);
-      return (
-        formatRepro(request, runs) + (releaseMissing ? ReleaseMissingNote : "")
-      );
+      return formatRepro(request, runs, releaseMissing);
     }
     case "ca": {
       const request = reproRequest(interaction, "space");
       const { runs, releaseMissing } = await runner.repro(request);
-      return (
-        formatCa(request, runs) + (releaseMissing ? ReleaseMissingNote : "")
-      );
+      return formatCa(request, runs, releaseMissing);
     }
     case "explain": {
       const keys = keysOption(interaction);
       const { version, text } = await runner.explain(keys);
-      return `${code(keys)} の判定理由 (英数状態の検知、${versionName(version)}):\n${fence(text.trim())}`;
+      return formatExplain(keys, version, text);
     }
     case "jht": {
       const { version, result } = await runner.jht(

@@ -17,11 +17,9 @@ import {
   formatCa,
   formatJht,
   formatRepro,
-  JhtResult,
   lessonOf,
-  ReproResult,
-  type ReproRequest,
 } from "../src/format.ts";
+import { JhtResult, type ReproRequest, ReproResult } from "../src/runner.ts";
 
 const fixture = <T extends v.GenericSchema>(schema: T, name: string) =>
   v.parse(
@@ -43,10 +41,14 @@ const request = (r: Partial<ReproRequest>): ReproRequest => ({
 
 test("repro: Mozc だけと Mozc + Zenzai の結果を版ごとに出す", () => {
   const result = fixture(ReproResult, "repro.json");
-  const text = formatRepro(request({}), [
-    { labels: ["main"], sha: main, result },
-    { labels: ["v1.9.0"], sha: release, result: new Error("timeout") },
-  ]);
+  const text = formatRepro(
+    request({}),
+    [
+      { labels: ["main"], sha: main, result },
+      { labels: ["v1.9.0"], sha: release, result: new Error("timeout") },
+    ],
+    false,
+  );
   assert.match(
     text,
     /\*\*main\*\* \(`aaaaaaa`\)\nMozc: `今日はgoogle` \/ Space: `今日はgoogle `\nMozc \+ Zenzai: `今日はgoogle`/,
@@ -59,9 +61,11 @@ test("repro: Mozc だけと Mozc + Zenzai の結果を版ごとに出す", () =>
 
 test("repro: 打った文の ` でコードスパンが閉じない", () => {
   const result = fixture(ReproResult, "repro-backtick.json");
-  const text = formatRepro(request({ keys: "a`b" }), [
-    { labels: ["main"], sha: main, result },
-  ]);
+  const text = formatRepro(
+    request({ keys: "a`b" }),
+    [{ labels: ["main"], sha: main, result }],
+    false,
+  );
   assert.match(text, /`aˋb` を打ってみました/);
   assert.match(text, /Mozc: `あˋb`/);
 });
@@ -76,6 +80,7 @@ test("ca: 学習させた語が候補に無ければ、確定した語を出す"
       context: "昨日は",
     }),
     [{ labels: ["main", "v1.9.0"], sha: main, result }],
+    false,
   );
   assert.match(
     text,
