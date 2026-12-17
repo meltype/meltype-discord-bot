@@ -56,6 +56,10 @@ export const code = (text: unknown) => {
   return s.length === 0 ? "(空)" : `\`${s}\``;
 };
 
+/** 打った版の名前 (例: main (`9ea8fd1`))。 */
+export const versionName = (v: { label: string; sha: string }) =>
+  `${v.label} (${code(v.sha.slice(0, 7))})`;
+
 // 複数行の出力を、そのまま見せるコードブロックにする。中のどのバッククォートの並びより長い区切りにする
 export const fence = (text: string) => {
   const longest = Math.max(

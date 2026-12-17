@@ -4,7 +4,7 @@
 # bot 本体 (この repo の main) と、main と最新のリリース (pre-release を除く) の meltype-devtools を、版のディレクトリ ($1) に置く。
 # bot 本体が変わったら、bot のコンテナの unit ($2) を再起動する。
 #   $1/<ラベル>@<SHA>  nix build の out-link (GC root)。ラベルは bot・main・リリースのタグ
-#   $1/bot・$1/main・$1/release  それぞれの <ラベル>@<SHA> への相対 symlink。コンテナは bot を実行し、bot は main・release を読む (src/devtools.ts の readVersion)
+#   $1/bot・$1/main・$1/release  それぞれの <ラベル>@<SHA> への相対 symlink。コンテナは bot を実行し、bot は main・release を読む (src/runner.ts の Runner)
 # meltype-devtools は --max-jobs 0 で、Cachix の meltype に無ければビルドせずに失敗する (bluebell の RAM では Mozc の Bazel のビルドが OOM になる)。
 # Cachix に置くのは main への push の nix.yml なので、push の直後は失敗し、次の実行で置ける。失敗した版は前の版のまま残す。
 
