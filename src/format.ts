@@ -12,7 +12,7 @@ import type {
   RunResponse,
   VersionPackage,
 } from "./runner.ts";
-import { DEFAULT_ERROR_MESSAGE, PrintableError, TestError } from "./utils.ts";
+import { errorMessage } from "./utils.ts";
 
 // 改行は空白にし、` は似た文字にする (コードスパンが途中で閉じないようにする)。空の文字列は空のコードスパンにならないよう (空) と書く
 export const makeItSoThatTextIsNotParsedAsMarkdown = (text: string) => {
@@ -36,45 +36,9 @@ export const fence = (text: string) => {
   return `${mark}\n${text}\n${mark}`;
 };
 
-function FAILED(
-  e: Error,
-  run: RunResponse | null,
-  extraMessage?: string,
-): string {
-  let message: string;
-  // printable errors don't need logs in console
-  if (e instanceof PrintableError) {
-    message = e.message;
-  } else {
-    message = DEFAULT_ERROR_MESSAGE;
-    // test errors don't either
-    if (!(e instanceof TestError)) {
-      console.error(e, run);
-    }
-  }
-  if (extraMessage) {
-    message += extraMessage;
-  }
-  if (run) {
-    message += `バージョン: ${run.sha}`;
-  }
-  return message;
-}
-
-function versionLine(run: RunResponse) {
-  const label = `**${run.labels.join(" = ")}** (${makeItSoThatTextIsNotParsedAsMarkdown(run.sha.slice(0, 7))})`;
-
-  let notes: string[] = [];
-
-  // Mozc を起動できなかった版は、判定だけで打っている (Repro.cs の engine が Mozc でない)
-  // VERIFICATION NEEDED: won't a missing mozc result in error?
-  if (
-    run.result.type === "ok" &&
-    !/Mozc/i.test(run.result.value.engine ?? "")
-  ) {
-    notes.push("ℹ️ Mozc が使えなかったため、漢字変換は検証していません。");
-  }
-  return label + "\n" + notes.join("\n");
+/** 版の見出し (例: **main = v1.9.0** (`9ea8fd1`))。 */
+function heading(run: RunResponse) {
+  return `**${run.labels.join(" = ")}** (${makeItSoThatTextIsNotParsedAsMarkdown(run.sha.slice(0, 7))})`;
 }
 
 function typedKeys(r: ReproOutcome) {
@@ -82,6 +46,7 @@ function typedKeys(r: ReproOutcome) {
 }
 
 function outcome(r: ReproOutcome) {
+  if (r.error) return `⚠️ ${r.error}`;
   const typed = typedKeys(r);
   return (
     makeItSoThatTextIsNotParsedAsMarkdown(typed) +
@@ -114,7 +79,8 @@ function notes(request: ReproRequest, runs: RunResponse[]) {
     );
     for (const run of runs) {
       const versionLabel = run.labels.join(" = ");
-      if (run.result.type === "error") continue; // TODO: is it good to ignore? or should I make it explicit?
+      // 失敗した版は、版のブロックにエラーを出す
+      if (run.result.type === "error") continue;
       const learned = run.result.value.learned;
       request.learn.map(lessonOf).forEach((l, i) => {
         const committed = learned?.[i];
@@ -135,34 +101,36 @@ function notes(request: ReproRequest, runs: RunResponse[]) {
 const releaseMissingNote =
   "ℹ️ 最新のリリースは、この bot で打てる版をまだ用意できていないので、main だけで打ちました。";
 
+/** 前置きの行・版ごとのブロック・末尾の注記を、空行で区切って並べる。 */
+function layout(head: string[], blocks: string[], releaseMissing: boolean) {
+  return [
+    head.join("\n"),
+    ...blocks,
+    ...(releaseMissing ? [releaseMissingNote] : []),
+  ].join("\n\n");
+}
+
 export function formatRepro(
   request: ReproRequest,
   runs: RunResponse[],
   releaseMissing: boolean,
 ): string {
   const blocks = runs.map((run) => {
-    switch (run.result.type) {
-      case "error":
-        return FAILED(run.result.error, run);
-      case "ok": {
-        const lines: string[] = [versionLine(run)];
-        lines.push(`Mozc: ${outcome(run.result.value)}`);
-        if (run.result.value.zenzai) {
-          lines.push(`Mozc + Zenzai: ${outcome(run.result.value.zenzai)}`);
-        }
-        return lines.join("\n");
-      }
-    }
+    if (run.result.type === "error")
+      return `${heading(run)}\n${errorMessage(run.result.error)}`;
+    const r = run.result.value;
+    const lines = [heading(run), `Mozc: ${outcome(r)}`];
+    if (r.zenzai) lines.push(`Mozc + Zenzai: ${outcome(r.zenzai)}`);
+    return lines.join("\n");
   });
-
-  const lines: string[] = [];
-  lines.push(...notes(request, runs));
-  lines.push(
-    `${makeItSoThatTextIsNotParsedAsMarkdown(request.keys)} を打ってみました (最後のキー: ${request.last})。`,
+  return layout(
+    [
+      ...notes(request, runs),
+      `${makeItSoThatTextIsNotParsedAsMarkdown(request.keys)} を打ってみました (最後のキー: ${request.last})。`,
+    ],
+    blocks,
+    releaseMissing,
   );
-  lines.push(...blocks.concat(["", ""]));
-  if (releaseMissing) lines.push(...["", releaseMissingNote]);
-  return lines.join("\n");
 }
 
 export function formatCa(
@@ -171,41 +139,34 @@ export function formatCa(
   releaseMissing: boolean,
 ): string {
   const blocks = runs.map((run) => {
-    if (run.result.type === "error") {
-      return FAILED(run.result.error, run);
-    }
-
-    // 変換中でも文節に分かれていないときは clauses が無い (Repro.cs)。変換した結果をそのまま出す
+    if (run.result.type === "error")
+      return `${heading(run)}\n${errorMessage(run.result.error)}`;
     const r = run.result.value;
+    // 変換中でも文節に分かれていないときは clauses が無い (Repro.cs)。変換した結果をそのまま出す
     const clauses = (() => {
       if (r.clauses)
         return r.clauses
           .map(makeItSoThatTextIsNotParsedAsMarkdown)
           .join(" ｜ ");
-      if (r.converted) makeItSoThatTextIsNotParsedAsMarkdown(r.converted);
+      if (r.converted)
+        return makeItSoThatTextIsNotParsedAsMarkdown(r.converted);
       return `変換されず ${makeItSoThatTextIsNotParsedAsMarkdown(typedKeys(r))} と確定しました`;
     })();
-
-    if (!r.candidates) {
-      const err = new Error("r.candidates is empty");
-      return FAILED(err, run);
-    }
-    const candidates = r.candidates
+    const lines = [heading(run), `文節: ${clauses}`];
+    const candidates = (r.candidates ?? [])
       .map((c, i) => `${i + 1}. ${makeItSoThatTextIsNotParsedAsMarkdown(c)}`)
       .join("  ");
-    const block = [versionLine(run), `文節: ${clauses}`];
-    if (candidates) block.push(`最初の文節の候補: ${candidates}`);
-    return block.join("\n");
+    if (candidates) lines.push(`最初の文節の候補: ${candidates}`);
+    return lines.join("\n");
   });
-  const lines: string[] = [];
-  lines.push(
-    ...notes(request, runs),
-    `${makeItSoThatTextIsNotParsedAsMarkdown(request.keys)} を Space で変換しました。`,
-    "",
+  return layout(
+    [
+      ...notes(request, runs),
+      `${makeItSoThatTextIsNotParsedAsMarkdown(request.keys)} を Space で変換しました。`,
+    ],
+    blocks,
+    releaseMissing,
   );
-  lines.push(blocks.join("\n\n"));
-  if (releaseMissing) lines.push("\n", releaseMissingNote);
-  return lines.join("\n");
 }
 
 const MaxJhtRows = 12;
@@ -215,20 +176,16 @@ export function formatExplain(
   version: VersionPackage,
   res: ExplainResult,
 ): string {
-  if (res.type === "error") return FAILED(res.error, null);
+  if (res.type === "error") return errorMessage(res.error);
 
   return `${makeItSoThatTextIsNotParsedAsMarkdown(keys)} の判定理由 (英数状態の検知、${versionName(version)}):\n${fence(res.value.trim())}`;
 }
 
-export function formatJht(version: string, result: JhtResult) {
-  if (result.type === "error") {
-    return FAILED(
-      result.error,
-      null,
-      "⚠️\n\n漢字を含む文は \`文 / 読み\` の形で読みを書いてください (例: \`私はgoogleが好きです / わたしはgoogleがすきです\`)。",
-    );
-  }
+export function formatJht(version: VersionPackage, result: JhtResult) {
+  if (result.type === "error") return errorMessage(result.error);
   const data = result.value;
+  if (data.error)
+    return `⚠️ ${data.error}\n\n漢字を含む文は \`文 / 読み\` の形で読みを書いてください (例: \`私はgoogleが好きです / わたしはgoogleがすきです\`)。`;
   const results = data.results ?? [];
   const okLive = results.filter((r) => r.liveOk).length;
   const okFirst = results.filter((r) => r.firstOk).length;
@@ -240,7 +197,7 @@ export function formatJht(version: string, result: JhtResult) {
   const lines: string[] = [];
   if (data.expected) {
     lines.push(
-      `${makeItSoThatTextIsNotParsedAsMarkdown(data.expected)} を ${version} で、考えられるローマ字打ちで打ちました。`,
+      `${makeItSoThatTextIsNotParsedAsMarkdown(data.expected)} を ${versionName(version)} で、考えられるローマ字打ちで打ちました。`,
     );
   }
   if (data.reading) {

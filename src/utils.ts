@@ -1,7 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Meltype Contributors
+
 import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import fs from "node:fs/promises";
-import * as v from "valibot";
+import { promisify } from "node:util";
 
 export function env(name: string) {
   const value = process.env[name];
@@ -9,14 +11,9 @@ export function env(name: string) {
     throw new Error(`${name} を設定してください`);
   return value satisfies string;
 }
-export const DEFAULT_ERROR_MESSAGE = "⚠️ 実行できませんでした。";
 
 export const execFileAsync = promisify(execFile);
 
-/**
- * @returns block
- * @throws
- */
 export async function tryReadlink(
   path: string,
 ): Promise<
@@ -36,14 +33,6 @@ export async function tryReadlink(
   }
 }
 
-export const Result = <T extends v.GenericSchema>(schema: T) =>
-  v.union([
-    v.object({ type: v.literal("ok"), value: schema }),
-    v.object({
-      type: v.literal("error"),
-      error: v.object({ message: v.string() }),
-    }),
-  ]);
 export type Result<T, E = Error> =
   | {
       type: "ok";
@@ -51,14 +40,19 @@ export type Result<T, E = Error> =
     }
   | { type: "error"; error: E };
 
-/**  このメッセージはユーザーに直接表示されるため、private な情報を入れてはいけない。 */
+/** このメッセージはユーザーに直接表示されるため、private な情報を入れてはいけない。 */
 export class PrintableError extends Error {}
-/**   テスト用のエラー、 テスト中にのみ使う (console.error に出ない)。 */
-export class TestError extends Error {}
 
 export class PackageNotReady extends PrintableError {
   constructor(public version: string) {
     super();
     this.message = `バージョン: ${version} がまだ用意できていません。`;
   }
+}
+
+/** ユーザーに見せるエラーの文。PrintableError 以外は中身を見せない (ログはエラーを受けた側が出す)。 */
+export function errorMessage(e: unknown) {
+  return e instanceof PrintableError
+    ? `⚠️ ${e.message}`
+    : "⚠️ 実行できませんでした。";
 }

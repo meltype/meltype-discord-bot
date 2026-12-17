@@ -11,7 +11,9 @@ import {
 } from "./utils.ts";
 
 // Repro.cs の --repro の結果のうち、ここで読むもの。zenzai は Mozc + Zenzai で打った結果
+// error は Zenzai を起動できなかったとき (Repro.cs)
 const ReproOutcome = v.object({
+  error: v.nullish(v.string()),
   committed: v.nullish(v.string()),
   composing: v.nullish(v.string()),
   converted: v.nullish(v.string()),
@@ -36,6 +38,7 @@ export const JhtRow = v.object({
   firstOk: v.optional(v.boolean()),
   notes: v.optional(v.array(v.string())),
 });
+// error は漢字の読みを推定できなかったとき。終了コード 0 のまま出る (Jht.cs)
 export const Jht = v.object({
   error: v.optional(v.string()),
   expected: v.optional(v.string()),
@@ -52,7 +55,7 @@ export type ExplainResult = Result<string>;
 export type RunResponse = {
   labels: string[];
   sha: string;
-  result: { type: "ok"; value: Repro } | { type: "error"; error: Error };
+  result: ReproResult;
 };
 
 export const ReproLastKey = v.picklist(["enter", "space", "none"]);
@@ -142,7 +145,7 @@ export class Runner {
       runs.push({
         labels,
         sha: version.sha,
-        result: result,
+        result,
       });
     }
     return { runs, releaseMissing: !release };
@@ -167,31 +170,31 @@ export class Runner {
   }
 }
 
-type RunToStdoutResult = Result<string>;
+/** 失敗をログに出し、Result にする。 */
+function failure(e: unknown): { type: "error"; error: Error } {
+  console.error(e);
+  return {
+    type: "error",
+    error: e instanceof Error ? e : new Error(String(e)),
+  };
+}
+
 async function runToStdout(
   pkg: VersionPackage,
   args: string[],
-): Promise<RunToStdoutResult> {
+): Promise<Result<string>> {
   try {
     const { stdout } = await execFileAsync(pkg.bin, args, {
       timeout: 60_000,
       maxBuffer: 4 * 1024 * 1024,
     });
-    return {
-      type: "ok",
-      value: stdout,
-    };
+    return { type: "ok", value: stdout };
   } catch (e) {
-    if (e instanceof Error) {
-      return { type: "error", error: e };
-    }
-    return {
-      type: "error",
-      error: new Error(String(e)),
-    };
+    return failure(e);
   }
 }
 
+/** JSON は出力の最後の行 (その前の行は DevTools のログ)。 */
 async function runToJson<T extends v.GenericSchema>(
   schema: T,
   pkg: VersionPackage,
@@ -199,16 +202,12 @@ async function runToJson<T extends v.GenericSchema>(
 ): Promise<Result<v.InferOutput<T>>> {
   const result = await runToStdout(pkg, args);
   if (result.type === "error") return result;
-  const lines = result.value.trim().split("\n");
-  const lastLine = lines.at(-1);
-  if (!lastLine) {
-    return {
-      type: "error",
-      error: new Error("lastLine was empty"),
-    };
+  const lastLine = result.value.trim().split("\n").at(-1);
+  if (!lastLine)
+    return failure(new Error(`${pkg.bin} ${args.join(" ")}: 出力が空です`));
+  try {
+    return { type: "ok", value: v.parse(schema, JSON.parse(lastLine)) };
+  } catch (e) {
+    return failure(e);
   }
-  return {
-    type: "ok",
-    value: v.parse(schema, JSON.parse(lines.at(-1)!)),
-  };
 }

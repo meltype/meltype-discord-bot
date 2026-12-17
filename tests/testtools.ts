@@ -1,5 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Meltype Contributors
+
 import { Jht, Repro, type ReproRequest } from "../src/runner.ts";
-import { GenericSchema, parse } from "valibot";
+import { type GenericSchema, parse } from "valibot";
 
 function ok<T>(value: T) {
   return {
@@ -20,6 +23,7 @@ export const fixtures = {
 
 export const mainSHA = "a".repeat(40);
 export const releaseSHA = "b".repeat(40);
+export const main = { label: "main", sha: mainSHA, bin: "" };
 export const request = (overrides: Partial<ReproRequest>): ReproRequest => ({
   keys: "kyouhagoogle",
   last: "enter",

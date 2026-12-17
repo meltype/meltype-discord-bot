@@ -17,7 +17,6 @@ import {
   lessonOf,
 } from "../src/format.ts";
 import * as tools from "./testtools.ts";
-import { PrintableError, TestError } from "../src/utils.ts";
 
 test("repro: Mozc だけと Mozc + Zenzai の結果を版ごとに出す", () => {
   const result = tools.fixtures.repro;
@@ -28,7 +27,7 @@ test("repro: Mozc だけと Mozc + Zenzai の結果を版ごとに出す", () =>
       {
         labels: ["v1.9.0"],
         sha: tools.releaseSHA,
-        result: { type: "error", error: new TestError("timeout") },
+        result: { type: "error", error: new Error("timeout") },
       },
     ],
     false,
@@ -36,7 +35,27 @@ test("repro: Mozc だけと Mozc + Zenzai の結果を版ごとに出す", () =>
   expect(text).toContain(
     "Mozc: `今日はgoogle` / Space: `今日はgoogle `\nMozc + Zenzai: `今日はgoogle`",
   );
-  expect(text).toContain("⚠️");
+  expect(text).toContain("**v1.9.0** (`bbbbbbb`)\n⚠️ 実行できませんでした。");
+  expect(text).not.toContain("timeout");
+});
+
+test("repro: Zenzai を起動できなかったら、そのエラーを出す", () => {
+  const { value } = tools.fixtures.repro;
+  const text = formatRepro(
+    tools.request({}),
+    [
+      {
+        labels: ["main"],
+        sha: tools.mainSHA,
+        result: {
+          type: "ok",
+          value: { ...value, zenzai: { error: "no llama-server" } },
+        },
+      },
+    ],
+    false,
+  );
+  expect(text).toContain("Mozc + Zenzai: ⚠️ no llama-server");
 });
 
 test("repro: 打った文の ` でコードスパンが閉じない", () => {
@@ -70,24 +89,49 @@ test("ca: 学習させた語が候補に無ければ、確定した語を出す"
   expect(text).toContain("最初の文節の候補: 1\. `私は`  2\. `わたしは`");
 });
 
+test("ca: 文節に分かれていなければ変換した結果を、変換されなければ打った文を出す", () => {
+  const { value } = tools.fixtures.ca;
+  const run = (r: typeof value) =>
+    formatCa(
+      tools.request({ last: "space" }),
+      [
+        {
+          labels: ["main"],
+          sha: tools.mainSHA,
+          result: { type: "ok", value: r },
+        },
+      ],
+      false,
+    );
+  expect(run({ ...value, clauses: null, candidates: null })).toContain(
+    "文節: `私は日本語`",
+  );
+  const unconverted = run({
+    committed: "",
+    composing: "hello",
+    converted: null,
+    clauses: null,
+    candidates: null,
+  });
+  expect(unconverted).toContain("文節: 変換されず `hello` と確定しました");
+  expect(unconverted).not.toContain("候補");
+});
+
 test("jht: 打ち方ごとに Enter と Space の先頭の結果を出す", () => {
-  const text = formatJht("main", tools.fixtures.jhtMiss);
-  expect(text).toContain("`躑躅` を main で");
+  const text = formatJht(tools.main, tools.fixtures.jhtMiss);
+  expect(text).toContain("`躑躅` を main (`aaaaaaa`) で");
   expect(text).toContain(
     "❌ `tsutsuji` Enter: `ツツジ` / Space 先頭: `ツツジ` — 1 番目の文節",
   );
 });
 
-test("jht: エラーは読みの書き方を案内する", () => {
-  expect(
-    formatJht("main", { type: "error", error: new TestError("読めません") }),
-  ).not.toContain("読めません");
-  expect(
-    formatJht("main", {
-      type: "error",
-      error: new PrintableError("読めません"),
-    }),
-  ).toContain("読めません");
+test("jht: 読めなかったら、読みの書き方を案内する", () => {
+  const text = formatJht(tools.main, {
+    type: "ok",
+    value: { error: "読めません" },
+  });
+  expect(text).toContain("⚠️ 読めません");
+  expect(text).toContain("`文 / 読み`");
 });
 
 test("lessonOf: → と前後に空白のある -> で分ける", () => {
