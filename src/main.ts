@@ -5,12 +5,10 @@
 
 import { startBot } from "./bot.ts";
 import { Runner } from "./runner.ts";
-
-function env(name: string) {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} を設定してください`);
-  return value;
-}
+import * as utils from "./utils.ts";
 
 // MELTYPE_VERSIONS は update-versions.sh が版を置くディレクトリ
-await startBot(env("DISCORD_TOKEN"), new Runner(env("MELTYPE_VERSIONS")));
+await startBot(
+  utils.env("DISCORD_TOKEN"),
+  new Runner(utils.env("MELTYPE_VERSIONS")),
+);

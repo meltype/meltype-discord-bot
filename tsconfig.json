@@ -1,19 +1,24 @@
 {
-  // 出力しない (Bun が .ts のまま実行する)
   "compilerOptions": {
     "target": "ES2024",
     "module": "NodeNext",
-    "lib": ["ES2024"],
-    "types": ["bun"],
+    "lib": [
+      "ES2024"
+    ],
+    "types": [
+      "bun"
+    ],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test"]
+  "include": [
+    "src",
+    "test"
+  ]
 }

@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Meltype Contributors
 
-import { execFile } from "node:child_process";
-import fs from "node:fs/promises";
 import path from "node:path";
-import { promisify } from "node:util";
 import * as v from "valibot";
-
-const execFileAsync = promisify(execFile);
+import {
+  execFileAsync,
+  PackageNotReady,
+  type Result,
+  tryReadlink,
+} from "./utils.ts";
 
 // Repro.cs の --repro の結果のうち、ここで読むもの。zenzai は Mozc + Zenzai で打った結果
 const ReproOutcome = v.object({
   committed: v.nullish(v.string()),
   composing: v.nullish(v.string()),
   converted: v.nullish(v.string()),
-  error: v.nullish(v.string()),
 });
 export type ReproOutcome = v.InferOutput<typeof ReproOutcome>;
-export const ReproResult = v.object({
+export const Repro = v.object({
   ...ReproOutcome.entries,
   engine: v.nullish(v.string()),
   zenzai: v.nullish(ReproOutcome),
@@ -25,9 +25,10 @@ export const ReproResult = v.object({
   clauses: v.nullish(v.array(v.string())),
   candidates: v.nullish(v.array(v.string())),
 });
-export type ReproResult = v.InferOutput<typeof ReproResult>;
+export type Repro = v.InferOutput<typeof Repro>;
+export type ReproResult = Result<Repro>;
 
-const JhtRow = v.object({
+export const JhtRow = v.object({
   keys: v.string(),
   entered: v.string(),
   first: v.string(),
@@ -35,34 +36,35 @@ const JhtRow = v.object({
   firstOk: v.optional(v.boolean()),
   notes: v.optional(v.array(v.string())),
 });
-export const JhtResult = v.object({
+export const Jht = v.object({
   error: v.optional(v.string()),
   expected: v.optional(v.string()),
   reading: v.optional(v.string()),
   engine: v.optional(v.string()),
   results: v.optional(v.array(JhtRow)),
 });
-export type JhtResult = v.InferOutput<typeof JhtResult>;
+type Jht = v.InferOutput<typeof Jht>;
+export type JhtResult = Result<Jht>;
 
-/** 打った版。同じ commit の版 (main と最新のリリース) は 1 度だけ打ち、labels に並べる。 */
-export type Run = {
+export type ExplainResult = Result<string>;
+
+/** main と最新のリリース が同じsha なら 1 度だけ打ち、labels に並べる。 */
+export type RunResponse = {
   labels: string[];
   sha: string;
-  result: ReproResult | Error;
+  result: { type: "ok"; value: Repro } | { type: "error"; error: Error };
 };
 
+export const ReproLastKey = v.picklist(["enter", "space", "none"]);
+export type ReproLastKey = v.InferOutput<typeof ReproLastKey>;
 export type ReproRequest = {
   keys: string;
-  last: "enter" | "space" | "none";
+  last: ReproLastKey;
   learn: string[];
   context: string;
 };
 
-/** update-versions.sh が置いた版。dir/<name> は <ラベル>@<SHA> への symlink で、その先が meltype-devtools のパッケージ。 */
-export type Version = { label: string; sha: string; bin: string };
-
-/** main の版がまだ無い (update-versions.sh がまだ置いていない)。 */
-export class NotReady extends Error {}
+export type VersionPackage = { label: string; sha: string; bin: string };
 
 const Link = /^(main|v[^@/]+)@([0-9a-f]{40})$/;
 
@@ -74,31 +76,32 @@ export class Runner {
     this.dir = dir;
   }
 
-  /** dir/<name> の版。symlink が無ければ null。 */
-  private async version(name: "main" | "release"): Promise<Version | null> {
-    let target: string;
-    try {
-      target = await fs.readlink(path.join(this.dir, name));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-      throw error;
+  /** dir/<name> のパッケージのトークン。 用意できていなければ null 。 */
+  private async getVersionPackage(
+    name: "main" | "release",
+  ): Promise<VersionPackage | null> {
+    /* expected format: main@<SHA> */
+    const target = await tryReadlink(path.join(this.dir, name));
+    switch (target.type) {
+      case "ok":
+        break;
+      case "enoent":
+        return null;
+      case "unknownError":
+        throw target.error;
+      default:
+        target satisfies never;
     }
-    const m = Link.exec(target);
-    if (!m)
+    const m = Link.exec(target.path);
+    if (!m || !m[1] || !m[2])
       throw new Error(
-        `${name} の symlink の先の名前が <ラベル>@<SHA> ではありません: ${target}`,
+        `${name} の symlink の先の名前が <ラベル>@<SHA> ではありません: ${target.path}`,
       );
     return {
-      label: m[1]!,
-      sha: m[2]!,
-      bin: path.join(this.dir, target, "bin", "meltype-devtools"),
+      label: m[1],
+      sha: m[2],
+      bin: path.join(this.dir, target.path, "bin", "meltype-devtools"),
     };
-  }
-
-  private async main(): Promise<Version> {
-    const main = await this.version("main");
-    if (!main) throw new NotReady("main の版をまだ用意できていません。");
-    return main;
   }
 
   /**
@@ -106,23 +109,26 @@ export class Runner {
    * releaseMissing は、最新のリリースの版が無く main だけで打ったとき true
    * (update-versions.sh は、meltype-devtools のパッケージを含まないリリースを置かない)。
    */
-  async repro(
+  public async repro(
     request: ReproRequest,
-  ): Promise<{ runs: Run[]; releaseMissing: boolean }> {
-    const main = await this.main();
-    const release = await this.version("release");
-    const targets =
-      !release || release.sha === main.sha
-        ? [
-            {
-              labels: release ? [main.label, release.label] : [main.label],
-              version: main,
-            },
-          ]
-        : [
-            { labels: [main.label], version: main },
-            { labels: [release.label], version: release },
-          ];
+  ): Promise<{ runs: RunResponse[]; releaseMissing: boolean }> {
+    const main = await this.getVersionPackage("main");
+    if (!main) throw new PackageNotReady("main");
+    const release = await this.getVersionPackage("release");
+    const targets = (() => {
+      if (!release) return [{ labels: [main.label], version: main }];
+      if (release.sha === main.sha)
+        return [
+          {
+            labels: [main.label, release.label],
+            version: main,
+          },
+        ];
+      return [
+        { labels: [main.label], version: main },
+        { labels: [release.label], version: release },
+      ];
+    })();
     const args = [
       "--repro",
       request.keys,
@@ -130,51 +136,79 @@ export class Runner {
       ...request.learn.flatMap((l) => ["--learn", l]),
       ...(request.context ? ["--context", request.context] : []),
     ];
-    const runs: Run[] = [];
-    for (const { labels, version } of targets)
+    const runs: RunResponse[] = [];
+    for (const { labels, version } of targets) {
+      const result = await runToJson(Repro, version, args);
       runs.push({
         labels,
         sha: version.sha,
-        result: await this.json(ReproResult, version, args).catch(
-          (error: unknown) =>
-            error instanceof Error ? error : new Error(String(error)),
-        ),
+        result: result,
       });
+    }
     return { runs, releaseMissing: !release };
   }
 
-  /** main で --explain を打った出力。 */
-  async explain(keys: string) {
-    const version = await this.main();
-    return { version, text: await this.text(version, ["--explain", keys]) };
-  }
-
-  /** main で --jht を打った結果。 */
-  async jht(text: string) {
-    const version = await this.main();
+  public async explain(keys: string) {
+    const main = await this.getVersionPackage("main");
+    if (!main) throw new PackageNotReady("main");
     return {
-      version,
-      result: await this.json(JhtResult, version, ["--jht", text]),
+      version: main,
+      result: await runToStdout(main, ["--explain", keys]),
     };
   }
 
-  /** meltype-devtools の標準出力。 */
-  private async text(version: Version, args: string[]) {
-    const { stdout } = await execFileAsync(version.bin, args, {
+  public async jht(text: string) {
+    const main = await this.getVersionPackage("main");
+    if (!main) throw new PackageNotReady("main");
+    return {
+      version: main,
+      result: await runToJson(Jht, main, ["--jht", text]),
+    };
+  }
+}
+
+type RunToStdoutResult = Result<string>;
+async function runToStdout(
+  pkg: VersionPackage,
+  args: string[],
+): Promise<RunToStdoutResult> {
+  try {
+    const { stdout } = await execFileAsync(pkg.bin, args, {
       timeout: 60_000,
       maxBuffer: 4 * 1024 * 1024,
     });
-    return stdout;
+    return {
+      type: "ok",
+      value: stdout,
+    };
+  } catch (e) {
+    if (e instanceof Error) {
+      return { type: "error", error: e };
+    }
+    return {
+      type: "error",
+      error: new Error(String(e)),
+    };
   }
+}
 
-  /** meltype-devtools が最後の行に書く JSON。 */
-  private async json<T extends v.GenericSchema>(
-    schema: T,
-    version: Version,
-    args: string[],
-  ): Promise<v.InferOutput<T>> {
-    const lines = (await this.text(version, args)).trim().split("\n");
-    // split は 1 つ以上の要素を返す
-    return v.parse(schema, JSON.parse(lines.at(-1)!));
+async function runToJson<T extends v.GenericSchema>(
+  schema: T,
+  pkg: VersionPackage,
+  args: string[],
+): Promise<Result<v.InferOutput<T>>> {
+  const result = await runToStdout(pkg, args);
+  if (result.type === "error") return result;
+  const lines = result.value.trim().split("\n");
+  const lastLine = lines.at(-1);
+  if (!lastLine) {
+    return {
+      type: "error",
+      error: new Error("lastLine was empty"),
+    };
   }
+  return {
+    type: "ok",
+    value: v.parse(schema, JSON.parse(lines.at(-1)!)),
+  };
 }
