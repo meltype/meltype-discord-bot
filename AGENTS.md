@@ -12,23 +12,39 @@ bluebell (NixOS) が dotfiles の flake から `nixosModules.default` (`nix/modu
 ### ホスト
 
 ```
-/var/lib/meltype-discord-bot/versions/   root が書き、コンテナに /versions として読み取り専用でマウントする
-├── bot     -> bot@<SHA>      bot 本体 (このリポジトリの main の packages.default)
-├── main    -> main@<SHA>     Meltype の main の meltype-devtools
-├── release -> v<版>@<SHA>    Meltype の最新のリリースの meltype-devtools。パッケージを含まないリリースのあいだは無い
-└── <ラベル>@<SHA> -> /nix/store/...   nix build の out-link (GC root)
+bluebell
+├── systemd
+│   ├── meltype-discord-bot-update-versions.timer     起動の 1 分後と、その後 10 分おき
+│   │   └── meltype-discord-bot-update-versions.service
+│   │         root。update-versions.sh を実行する。versions/ を書く唯一の unit
+│   │         bot の symlink が変わったら、podman-meltype-discord-bot.service を再起動する
+│   └── podman-meltype-discord-bot.service             下のコンテナ
+├── /run/agenix/meltype-discord-bot    DISCORD_TOKEN=… (dotfiles の agenix の secret。environmentFile でコンテナに渡す)
+└── /var/lib/meltype-discord-bot/versions/
+    ├── bot     -> bot@<SHA>          bot 本体 (このリポジトリの main の packages.default)
+    ├── main    -> main@<SHA>         Meltype の main の meltype-devtools
+    ├── release -> v<版>@<SHA>        Meltype の最新のリリースの meltype-devtools。パッケージを含まないリリースのあいだは無い
+    └── <ラベル>@<SHA> -> /nix/store/…  nix build の out-link (GC root)。どの symlink からも指されなくなったら消す
 ```
-
-| systemd の unit | 担当 |
-|---|---|
-| `meltype-discord-bot-update-versions.service` (timer で 10 分おき、root) | `update-versions.sh`。`versions/` を書く唯一のもの。`bot` が変わったら下のコンテナの unit を再起動する |
-| `podman-meltype-discord-bot.service` | コンテナ。`DISCORD_TOKEN` は dotfiles の agenix の secret (`environmentFile`) から渡す |
 
 ### コンテナ
 
-- イメージは中身がほぼ空 (`dockerTools.streamLayeredImage`)。実行するもの (bun・bot・DevTools・Mozc・llama-server・モデル) はすべて、ホストの `/nix/store` を読み取り専用でマウントしたものから使う。
-- ルートは読み取り専用で、書けるのは tmpfs の `/tmp` (`HOME`。mozc_server が `~/.mozc` に書く) だけ。
-- プロセス: `/versions/bot/bin/meltype-discord-bot` (bun `src/main.ts`) が、コマンドごとに `/versions/{main,release}/bin/meltype-devtools` を起動し、DevTools が mozc_server と llama-server を起動する。
+```
+/                  読み取り専用。イメージ (dockerTools.streamLayeredImage) は中身がほぼ空
+├── nix/store/     ホストの /nix/store (読み取り専用)。bun・bot・DevTools・Mozc・llama-server・モデルはすべてここから使う
+├── versions/      ホストの versions/ (読み取り専用)。MELTYPE_VERSIONS
+│   ├── bot/bin/meltype-discord-bot     Cmd
+│   ├── main/bin/meltype-devtools
+│   └── release/bin/meltype-devtools
+└── tmp/           tmpfs。HOME。mozc_server が ~/.mozc に書く。書けるのはここだけ
+```
+
+```
+meltype-discord-bot (bun src/main.ts。uid 65534)
+└── meltype-devtools (コマンドごとに起動する。/repro・/ca は main と release のそれぞれで)
+    ├── mozc_server
+    └── llama-server (Zenzai)
+```
 
 ### 変更の反映
 
