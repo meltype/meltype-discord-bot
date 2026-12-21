@@ -47,8 +47,6 @@ export const Jht = v.object({
 type Jht = v.InferOutput<typeof Jht>;
 export type JhtResult = Result<Jht>;
 
-export type ExplainResult = Result<string>;
-
 /** 1 つの版で打った結果。main と最新のリリースが同じ SHA なら 1 度だけ打ち、labels に並べる。 */
 export type VersionRun = {
   labels: string[];
@@ -146,14 +144,6 @@ export class Runner {
         result: await runToJson(Repro, version, args),
       });
     return { runs, releaseMissing: !release };
-  }
-
-  public async explain(keys: string) {
-    const main = await this.main();
-    return {
-      version: main,
-      result: await runToStdout(main, ["--explain", keys]),
-    };
   }
 
   public async jht(text: string) {

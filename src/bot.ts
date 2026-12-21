@@ -11,8 +11,8 @@ import {
   MessageFlags,
 } from "discord.js";
 import { ChannelLimiter } from "./channel-limit.ts";
-import { commands, keysOf, lastKeyOf, reproRequestOf } from "./commands.ts";
-import { formatCa, formatExplain, formatJht, formatRepro } from "./format.ts";
+import { commands, lastKeyOf, reproRequestOf } from "./commands.ts";
+import { formatCa, formatJht, formatRepro } from "./format.ts";
 import { RateLimiter } from "./rate-limit.ts";
 import type { Runner } from "./runner.ts";
 import { errorMessage, PrintableError } from "./utils.ts";
@@ -37,11 +37,6 @@ async function respond(
       const request = reproRequestOf(interaction, "space");
       const { runs, releaseMissing } = await runner.repro(request);
       return formatCa(request, runs, releaseMissing);
-    }
-    case "explain": {
-      const keys = keysOf(interaction);
-      const { version, result } = await runner.explain(keys);
-      return formatExplain(keys, version, result);
     }
     case "jht": {
       const { version, result } = await runner.jht(

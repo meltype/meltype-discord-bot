@@ -5,7 +5,6 @@
 // Discord の Markdown は表を描画しないので、版ごとの段落にする。
 
 import type {
-  ExplainResult,
   JhtResult,
   ReproOutcome,
   ReproRequest,
@@ -163,16 +162,6 @@ export function formatCa(
 }
 
 const MaxJhtRows = 12;
-
-export function formatExplain(
-  keys: string,
-  version: VersionPackage,
-  res: ExplainResult,
-): string {
-  if (res.type === "error") return errorMessage(res.error);
-
-  return `${makeItSoThatTextIsNotParsedAsMarkdown(keys)} の判定理由 (英数状態の検知、${versionName(version)}):\n${fence(res.value.trim())}`;
-}
 
 export function formatJht(version: VersionPackage, result: JhtResult) {
   if (result.type === "error") return errorMessage(result.error);

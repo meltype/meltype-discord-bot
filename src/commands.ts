@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Meltype Contributors
 //
 // スラッシュコマンドの定義と、オプションを Runner に渡す形にする検証。
-// コマンドの意味は Meltype の GitHub の bot (bots/github/meltype-bot.ts) の /repro・/ca・/explain・/jht と同じ。
+// コマンドの意味は Meltype の GitHub の bot (bots/github/meltype-bot.ts) の /repro・/ca・/jht と同じ。
 
 import {
   type ChatInputCommandInteraction,
@@ -80,16 +80,6 @@ export const commands = [
       .setDescription("Space で変換して、文節の区切りと最初の文節の候補を出す"),
   ),
   new SlashCommandBuilder()
-    .setName("explain")
-    .setDescription("英数状態の検知での 1 文字ずつの判定理由")
-    .addStringOption((o) =>
-      o
-        .setName("keys")
-        .setDescription("打ったキー (英字)")
-        .setRequired(true)
-        .setMaxLength(MaxKeys),
-    ),
-  new SlashCommandBuilder()
     .setName("jht")
     .setDescription("考えられるローマ字打ちで変換テスト")
     .addStringOption((o) =>
@@ -101,7 +91,7 @@ export const commands = [
     ),
 ];
 
-export function keysOf(interaction: ChatInputCommandInteraction) {
+function keysOf(interaction: ChatInputCommandInteraction) {
   const keys = interaction.options.getString("keys", true);
   if (!isKeys(keys))
     throw new PrintableError("`keys` には、打ったキーを英字で書いてください。");

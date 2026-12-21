@@ -1,6 +1,6 @@
 # meltype-discord-bot
 
-[Meltype](https://github.com/meltype/Meltype) の Discord サーバーで、誤変換の再現 (`/repro`・`/ca`)・判定理由 (`/explain`)・変換テスト (`/jht`) の結果をその場で返す bot です。コマンドの意味は Meltype の GitHub の bot の同じ名前のコマンドと同じです。
+[Meltype](https://github.com/meltype/Meltype) の Discord サーバーで、誤変換の再現 (`/repro`・`/ca`)・変換テスト (`/jht`) の結果をその場で返す bot です。コマンドの意味は Meltype の GitHub の bot の同じ名前のコマンドと同じです。
 
 GitHub の bot は Actions で毎回 Meltype をビルドするので、結果まで数分かかります。この bot は、ビルド済みの main と最新のリリースの `meltype-devtools` (Meltype の flake のパッケージ) をサーバーに置いておき、コマンドを受けたらその場で打ちます。
 
