@@ -81,17 +81,21 @@ export async function startBot(token: string, runner: Runner) {
       });
     }
 
-    await interaction.deferReply();
-    let content: string;
     try {
-      content = await respond(runner, interaction);
-      if (content.length > MaxMessage)
-        throw new PrintableError("結果が長すぎて表示できません。");
-    } catch (error) {
-      if (!(error instanceof PrintableError)) console.error(error);
-      content = errorMessage(error);
+      await interaction.deferReply();
+      let content: string;
+      try {
+        content = await respond(runner, interaction);
+        if (content.length > MaxMessage)
+          throw new PrintableError("結果が長すぎて表示できません。");
+      } catch (error) {
+        if (!(error instanceof PrintableError)) console.error(error);
+        content = errorMessage(error);
+      }
+      await interaction.editReply({ content });
+    } finally {
+      rateLimiter.release();
     }
-    await interaction.editReply({ content });
   });
 
   await client.login(token);

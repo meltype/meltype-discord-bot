@@ -40,10 +40,11 @@ bluebell
 ```
 
 ```
-meltype-discord-bot (bun src/main.ts。uid 65534)
-└── meltype-devtools (コマンドごとに起動する。/repro・/ca は main と release のそれぞれで)
-    ├── mozc_server
-    └── llama-server (Zenzai)
+catatonit (podman の --init)
+└── meltype-discord-bot (bun src/main.ts。uid 65534)
+    └── timeout → meltype-devtools (コマンドごとに起動する。/repro・/ca は main と release のそれぞれで)
+        ├── mozc_server
+        └── llama-server (Zenzai)
 ```
 
 ### 変更の反映

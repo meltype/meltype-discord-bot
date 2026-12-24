@@ -164,15 +164,20 @@ function failure(e: unknown): { type: "error"; error: Error } {
   };
 }
 
+const TimeoutSeconds = 60;
+
 async function runToStdout(
   pkg: VersionPackage,
   args: string[],
 ): Promise<Result<string>> {
   try {
-    const { stdout } = await execFileAsync(pkg.bin, args, {
-      timeout: 60_000,
-      maxBuffer: 4 * 1024 * 1024,
-    });
+    // execFile の timeout は meltype-devtools だけを止め、mozc_server と llama-server が残る。
+    // coreutils の timeout はプロセスグループごと止める
+    const { stdout } = await execFileAsync(
+      "timeout",
+      ["--kill-after=5", `${TimeoutSeconds}`, pkg.bin, ...args],
+      { maxBuffer: 4 * 1024 * 1024 },
+    );
     return { type: "ok", value: stdout };
   } catch (e) {
     return failure(e);

@@ -9,6 +9,7 @@
   lib,
   stdenvNoCC,
   bun,
+  coreutils,
   makeWrapper,
 }:
 let
@@ -51,7 +52,8 @@ stdenvNoCC.mkDerivation {
     cp -r package.json src $out/lib/meltype-discord-bot/
     ln -s ${node_modules} $out/lib/meltype-discord-bot/node_modules
     makeWrapper ${lib.getExe bun} $out/bin/meltype-discord-bot \
-      --add-flags $out/lib/meltype-discord-bot/src/main.ts
+      --add-flags $out/lib/meltype-discord-bot/src/main.ts \
+      --prefix PATH : ${lib.makeBinPath [ coreutils ]}
     runHook postInstall
   '';
 

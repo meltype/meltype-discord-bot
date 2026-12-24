@@ -57,7 +57,10 @@ in
       extraOptions = [
         "--read-only"
         "--tmpfs=/tmp"
+        # 終了した llama-server などを回収する (bun は回収しないので、ゾンビが pids-limit まで溜まる)
+        "--init"
         "--memory=4g"
+        "--cpus=4"
         "--pids-limit=512"
         "--cap-drop=all"
         "--security-opt=no-new-privileges"
